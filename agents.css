@@ -361,6 +361,36 @@
 	text-overflow: ellipsis;
 }
 
+/* An agent's block, and each row in a project or a block, takes the full width of the pane. Tern sizes a column's
+   child to its content, so without this a long name pushes its row past the right edge, and no ellipsis or wrap
+   shows. A deeper row's indent is padding, so the full width keeps it inside the pane. */
+[data-role='agents.root'] [data-role='agents.project'] > *,
+[data-role='agents.root']
+	[data-role='agents.project']
+	> *
+	> :is([data-role^='agents.item.'], [data-role^='agents.on.'], [data-role^='agents.fold.'], [data-role^='agents.info.']) {
+	width: 100%;
+}
+
+/* An agent's own row (depth 0) shows its name on up to two lines, cut with an ellipsis at the end of the second; its
+   icon and time stay on the first line. A subagent line stays on one line. */
+[data-role='agents.root'] :is([data-role='agents.item.0'], [data-role='agents.on.0']) {
+	align-items: flex-start;
+	height: auto;
+	min-height: 28px;
+	padding-top: 6px;
+	padding-bottom: 6px;
+}
+
+[data-role='agents.root'] :is([data-role='agents.item.0'], [data-role='agents.on.0']) > [data-role='agents.name'] {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-height: 16px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 [data-role='agents.root'] :is([data-role^='agents.item.0'], [data-role^='agents.on.0']) [data-role='agents.name'] {
 	color: var(--t1);
 }
@@ -568,14 +598,20 @@
 }
 
 /* A Needs you card: a neutral hairline card with no fill; the waiting color is only on its title icon and its wait
-   time. The whole card takes the click. */
+   time. The whole card takes the click. The card and its lines take the zone's full width (less its margins), as an
+   agent's block does, so that a long title is cut inside the card. */
 [data-role='agents.root'] [data-role='agents.card'] {
+	width: calc(100% - 16px);
 	margin: 0 8px 8px;
 	padding: 8px;
 	gap: 4px;
 	border-radius: var(--r-card);
 	box-shadow: inset 0 0 0 1px var(--l2);
 	cursor: pointer;
+}
+
+[data-role='agents.root'] [data-role='agents.card'] > * {
+	width: 100%;
 }
 
 [data-role='agents.root'] [data-role='agents.card']:hover {
