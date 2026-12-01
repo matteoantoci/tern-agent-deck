@@ -391,6 +391,17 @@
 	overflow-wrap: anywhere;
 }
 
+/* In a top-aligned row, the 28px chevron and the 24px resume icon would set the row height and give a one-line name
+   the height of two lines. Negative block margins keep them on the 16px first line, so that the name sets the
+   height; their click boxes still cover the full first-line slot. */
+[data-role='agents.root'] :is([data-role='agents.item.0'], [data-role='agents.on.0']) > [data-role^='agents.toggle.'] {
+	margin-block: -6px;
+}
+
+[data-role='agents.root'] :is([data-role='agents.item.0'], [data-role='agents.on.0']) > [data-role='agents.hover'] {
+	margin-block: -4px;
+}
+
 [data-role='agents.root'] :is([data-role^='agents.item.0'], [data-role^='agents.on.0']) [data-role='agents.name'] {
 	color: var(--t1);
 }
