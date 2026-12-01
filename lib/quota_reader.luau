@@ -8,14 +8,17 @@ local viewModel = require("./view_model")
 
 local reader = {}
 
--- The latest `usage_history` row of each account and limit. Only columns without secrets: `account_key` (an api-key
--- account's key holds a fingerprint of the key) only groups the rows and is not printed.
+-- The latest `usage_history` row of each account and limit, for the providers that still have an active credential:
+-- omp keeps the usage rows after a logout, and only marks the credential with a `disabled_cause`. Only columns
+-- without secrets: `account_key` (an api-key account's key holds a fingerprint of the key) only groups the rows and
+-- is not printed.
 local SQL = [[
 SELECT provider, email, window_label, label, used_fraction, status, resets_at FROM (
 	SELECT provider, email, window_label, label, used_fraction, status, resets_at,
 		row_number() OVER (PARTITION BY provider, account_key, limit_id ORDER BY recorded_at DESC, id DESC) AS n
 	FROM usage_history
-) WHERE n = 1;
+) WHERE n = 1
+AND provider IN (SELECT provider FROM auth_credentials WHERE disabled_cause IS NULL);
 ]]
 
 -- A query that takes longer is killed, and no quotas show.

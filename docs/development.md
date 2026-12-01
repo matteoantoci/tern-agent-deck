@@ -63,7 +63,8 @@ Agent Deck is a Tern plugin with a window half only. It shows an "Agents" sideba
   file give each live session's cost: `api_key` credentials as money spent, `oauth` ones as subscription use. A
   failed query or read shows no cost.
 - `lib/quota_reader.luau`: the quota reader. With each session scan, one read-only query of omp's `agent.db`
-  (`sqlite3 -readonly`, 5 s timeout) selects the latest `usage_history` row of each account and limit; it prints no
+  (`sqlite3 -readonly`, 5 s timeout) selects the latest `usage_history` row of each account and limit, for the
+  providers with an active credential (no `disabled_cause`: a logout keeps the usage rows); it prints no
   `account_key`. A failed, slow or unknown answer gives no quotas, so no quota line.
 - `lib/quotas.luau`: the pure parser of that query's output (provider, email, window, label, use, status, reset).
   It drops stale resets and unknown statuses, names providers (anthropic → Claude, xai → Grok,
