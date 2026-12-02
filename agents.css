@@ -423,13 +423,15 @@
 	color: var(--t1);
 }
 
-/* The title icon (omp's glyph, or Tern's agent icon) in a 16px box. */
+/* The title icon (omp's glyph, or Tern's agent icon) in a 16px box. Tern cuts a text node that is wider than its box
+   to `…`, and a color emoji (omp's 🦁 for example) is wider than 16px at the row's font size: 12px makes it fit. */
 [data-role^='agents.glyph.'] {
 	flex: none;
 	display: grid;
 	place-items: center;
 	width: 16px;
 	height: 16px;
+	font-size: 12px;
 	line-height: 16px;
 	color: var(--t3);
 }
