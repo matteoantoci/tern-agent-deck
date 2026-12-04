@@ -8,17 +8,28 @@ local viewModel = require("./view_model")
 
 local reader = {}
 
--- The latest `usage_history` row of each account and limit, for the providers that still have an active credential:
--- omp keeps the usage rows after a logout, and only marks the credential with a `disabled_cause`. Only columns
--- without secrets: `account_key` (an api-key account's key holds a fingerprint of the key) only groups the rows and
--- is not printed.
+-- The latest `usage_history` row of each account and limit, for the accounts that still have an active credential.
+-- omp keeps the usage rows after a logout or a replaced key, and marks a logged-out credential with a
+-- `disabled_cause`. A usage row names its account by `account_key`, and for an api key that is a hash of the key,
+-- so the query cannot join it to a credential. omp polls only the active credentials: for a provider with N active
+-- credentials, the N accounts with the most recent rows are the live ones. Only columns without secrets show:
+-- `account_key` only groups the rows and is not printed.
 local SQL = [[
 SELECT provider, email, window_label, label, used_fraction, status, resets_at FROM (
-	SELECT provider, email, window_label, label, used_fraction, status, resets_at,
+	SELECT provider, account_key, email, window_label, label, used_fraction, status, resets_at,
 		row_number() OVER (PARTITION BY provider, account_key, limit_id ORDER BY recorded_at DESC, id DESC) AS n
 	FROM usage_history
 ) WHERE n = 1
-AND provider IN (SELECT provider FROM auth_credentials WHERE disabled_cause IS NULL);
+AND (provider, account_key) IN (
+	SELECT provider, account_key FROM (
+		SELECT provider, account_key,
+			row_number() OVER (PARTITION BY provider ORDER BY max(recorded_at) DESC, account_key) AS recency
+		FROM usage_history GROUP BY provider, account_key
+	) JOIN (
+		SELECT provider, count(*) AS live FROM auth_credentials WHERE disabled_cause IS NULL GROUP BY provider
+	) USING (provider)
+	WHERE recency <= live
+);
 ]]
 
 -- A query that takes longer is killed, and no quotas show.
