@@ -543,13 +543,15 @@
 /* The chevron that shows or hides the subagent lines, in the row's time slot at the right end. It stays in the row's
    flow, with no absolute position and no opacity, because Tern's canvas gives no click to the chevron when it sits
    over the time that way. At rest it takes no width but stays focusable; on row hover or focus it takes the place of
-   the time. */
+   the time. At rest, a negative left margin cancels the row's 8px gap before it, so that the time of a row with a
+   chevron ends on the same right edge as the time of a row without one. */
 [data-role='agents.root'] [data-role^='agents.toggle.'] {
 	flex: none;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	width: 0;
+	margin-left: -8px;
 	/* The full 28px row height, so that a click anywhere in the time slot hits it (a 20px box missed clicks near the
 	   row's top and bottom live); the glyph stays centered. */
 	height: 28px;
