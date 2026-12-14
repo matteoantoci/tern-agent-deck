@@ -491,6 +491,14 @@
 	color: var(--t3);
 }
 
+[data-role='agents.glyph.done'] {
+	color: var(--ok);
+}
+
+[data-role='agents.glyph.failed'] {
+	color: var(--bad);
+}
+
 [data-role='agents.glyph.stopped'] {
 	color: var(--t4);
 }

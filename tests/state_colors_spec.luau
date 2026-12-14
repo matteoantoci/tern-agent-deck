@@ -27,9 +27,21 @@ t.test("each agent state puts its own state on the title icon, and each zone its
 		"waiting: :terminal(Waiting for you) b",
 		"working: ■ Working 1 busy",
 		"working: :terminal(Working) a 0s",
-		"idle: ■ Idle 1",
+		"idle: ■ Idle",
 		"idle: :terminal(Idle) c",
 	})
+end)
+
+t.test("an idle agent shows its last turn's result, Done or Failed, on its title icon", function()
+	local done = agent(1, "idle", "a")
+	done.result = "done"
+	local failed = agent(2, "idle", "b")
+	failed.result = "failed"
+	local out = viewModel.build({ agents = { done, failed, agent(3, "idle", "c") }, now = 0 }).view
+	t.eq(visible.state(out, "(Done) a"), "done")
+	t.eq(visible.state(out, "(Failed) b"), "failed")
+	t.eq(visible.state(out, "(Idle) c"), "idle")
+	t.eq(visible.zones(out), { "■ Idle 1 done · 1 failed" })
 end)
 
 t.test("a stopped pinned agent puts the stopped state on its title icon", function()

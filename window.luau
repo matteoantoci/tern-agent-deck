@@ -130,6 +130,7 @@ end)
 
 -- A tab switch, also to a tab restored from the daemon (which fires no `tab_created`), and pane titles.
 tern.on("focus", function(ev: FocusEvent, cx: WindowCx)
+	store.clearResult(ev.pane)
 	sidebar.sync(cx, ev.tab)
 	sidebar.refresh(cx)
 end)
@@ -156,6 +157,9 @@ end)
 
 tern.on("agent_state", function(ev: AgentStateEvent, cx: WindowCx)
 	store.noteTurn(ev)
+	if ev.new == "working" or ev.new == "waiting_input" then
+		store.clearResult(ev.pane)
+	end
 	-- A turn starts, asks the user, or ends: the agent is active now. A change from nothing (a new agent, a
 	-- restart) or to exited is not activity.
 	if ev.new == "working" or ev.new == "waiting_input" or ev.old == "working" then
@@ -183,6 +187,10 @@ end)
 tern.on("agent_finished", function(ev: AgentFinishedEvent, cx: WindowCx)
 	if ev.result == "done" or ev.result == "failed" then
 		store.noteActivity(ev.pane)
+		-- The user saw a turn that ended in the focused pane: its row stays Idle.
+		if cx.session:focused() ~= ev.pane then
+			store.noteResult(ev.pane, ev.result)
+		end
 	end
 	effortReader.read(cx, ev.pane)
 	-- The turn ended, but omp runs `task` subagents in the background: the reader keeps polling the pane while its

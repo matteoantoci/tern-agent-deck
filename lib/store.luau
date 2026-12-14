@@ -28,6 +28,9 @@ local SUBS_CLOSED = "subs-closed"
 local OLD_KEYS = { "folded", "older", "recent", "recent-all", "subs-open" }
 -- The pane of the agent the user last focused outside the sidebar, so that a plugin reload keeps this tab's agent.
 local FOCUSED = "focused"
+-- How each agent's last turn ended, by pane key: `"done"` or `"failed"`, until the user focuses its pane or it starts
+-- another turn.
+local RESULTS = "results"
 -- The view the strip shows: `"recent"`, or nothing for Live.
 local VIEW = "view"
 
@@ -119,6 +122,24 @@ local function subsClosed(): { [string]: boolean }
 		end
 	end
 	return out
+end
+
+local function results(): { [string]: "done" | "failed" }
+	local out: { [string]: "done" | "failed" } = {}
+	local stored = get(RESULTS)
+	if type(stored) ~= "table" then
+		return out
+	end
+	for key, result in stored do
+		if type(key) == "string" and (result == "done" or result == "failed") then
+			out[key] = result
+		end
+	end
+	return out
+end
+
+local function setResults(byPane: { [string]: "done" | "failed" })
+	tern.kv.set(RESULTS, if next(byPane) == nil then nil else byPane)
 end
 
 local function setSubsClosed(panes: { [string]: boolean })
@@ -225,6 +246,21 @@ function store.fill(input: viewModel.Input): viewModel.Input
 		setSubsClosed(closedKeys)
 	end
 	input.subsClosed = closed
+	-- An empty agent list can be a daemon restart: the results stay then.
+	local ended = results()
+	local stale = false
+	for key in ended do
+		if #input.agents > 0 and not listed[key] then
+			ended[key] = nil
+			stale = true
+		end
+	end
+	if stale then
+		setResults(ended)
+	end
+	for _, agent in input.agents do
+		agent.result = ended[paneKey(agent.pane)]
+	end
 	input.earlierOpen = get(EARLIER_OPEN) == true
 	input.view = if get(VIEW) == "recent" then "recent" else "live"
 	return input
@@ -237,6 +273,23 @@ function store.noteActivity(pane: number)
 	local record = records[key]
 	records[key] = { at = os.time(), cwd = record and record.cwd }
 	tern.kv.set(ACTIVITY, records)
+end
+
+--- Records how the last turn of the agent in `pane` ended: its row shows Done or Failed until `clearResult`.
+function store.noteResult(pane: number, result: "done" | "failed")
+	local ended = results()
+	ended[paneKey(pane)] = result
+	setResults(ended)
+end
+
+--- Drops the result of the agent in `pane`: the user saw it, or the agent started another turn.
+function store.clearResult(pane: number)
+	local ended = results()
+	local key = paneKey(pane)
+	if ended[key] ~= nil then
+		ended[key] = nil
+		setResults(ended)
+	end
 end
 
 --- Records the turn start of the agent in `ev.pane` when it enters `working`, and clears it when it leaves.

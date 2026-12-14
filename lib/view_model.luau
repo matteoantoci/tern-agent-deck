@@ -45,6 +45,9 @@ export type Agent = {
 	repo: string?,
 	--- `os.time()` of the agent's last turn; nil for an agent never seen active, which counts as new.
 	activeAt: number?,
+	--- How the agent's last turn ended (`agent_finished`), kept until the user focuses its pane or it starts another
+	--- turn; an idle agent with a result shows Done or Failed rather than Idle.
+	result: ("done" | "failed")?,
 	--- The omp session file the agent's omp reported to Tern (`omp_session_file` in `tern inspect`); nil for an agent
 	--- that reported none (not omp, or not read yet).
 	sessionFile: string?,
@@ -672,6 +675,10 @@ local function shownState(agent: Agent, shared: Shared): Shown
 		return { state = "waiting", label = "Waiting for you", seconds = since }
 	elseif agent.state == "exited" then
 		return { state = "stopped", label = "Stopped", seconds = since }
+	elseif agent.result == "done" then
+		return { state = "done", label = "Done", seconds = since }
+	elseif agent.result == "failed" then
+		return { state = "failed", label = "Failed", seconds = since }
 	end
 	return { state = "idle", label = "Idle", seconds = since }
 end
@@ -2100,8 +2107,11 @@ end
 
 -- A zone of the Live view or a day of the Recent view: its head (the square in its state's color, for a zone; its
 -- name and its status), then `body`.
-local function zone(key: string, state: State?, title: string, status: string, body: { Node }): Node
-	local parts: { Node } = { nameNode(title), { k = "text", p = { text = status, wrap = "none", role = ROLE.meta } } }
+local function zone(key: string, state: State?, title: string, status: string?, body: { Node }): Node
+	local parts: { Node } = { nameNode(title) }
+	if status then
+		table.insert(parts, { k = "text", p = { text = status, wrap = "none", role = ROLE.meta } })
+	end
 	if state then
 		table.insert(parts, 1, squareNode(state))
 	end
@@ -2178,7 +2188,6 @@ local function liveBody(input: Input, shared: Shared, cards: { NeedsCard }): { N
 	-- A pinned agent that stopped: its program exited, or its pane is gone and it shows from what the pin remembers.
 	-- A click resumes its session: the one it reported, else the one the pin remembers, else the newest session of
 	-- its folder with its title (a pin stored before pins kept the session file).
-	local stopped = 0
 	for i, pin in pins do
 		local agent = matched[i]
 		if not agent or agent.state == "exited" then
@@ -2190,7 +2199,6 @@ local function liveBody(input: Input, shared: Shared, cards: { NeedsCard }): { N
 			if not agent then
 				gone[clone] = i
 			end
-			stopped += 1
 			table.insert(idle, clone)
 			table.insert(shown, clone)
 		end
@@ -2263,15 +2271,27 @@ local function liveBody(input: Input, shared: Shared, cards: { NeedsCard }): { N
 				table.insert(body, { k = "col", p = { key = "older-list", role = ROLE.older, gap = "none" }, c = groups })
 			end
 		end
-		-- The idle count leaves out the stopped pins, which `idle` also holds: `1 idle · 2 stopped`. With no stopped
-		-- pin the status is the bare count, as the zone's name already says idle.
-		local waiting = #idle + #older - stopped
-		local status = tostring(waiting)
-		if stopped > 0 then
-			status = if waiting > 0
-				then string.format("%d idle · %d stopped", waiting, stopped)
-				else string.format("%d stopped", stopped)
+		-- The zone counts only the agents whose last turn the user did not see yet: `1 done · 1 failed`, leaving out a
+		-- state with none. With neither, the head shows no status: the zone's name already says idle, and a stopped
+		-- pin shows by its dim icon.
+		local done, failed = 0, 0
+		for _, list in { idle, older } do
+			for _, agent in list do
+				if agent.state == "idle" and agent.result == "done" then
+					done += 1
+				elseif agent.state == "idle" and agent.result == "failed" then
+					failed += 1
+				end
+			end
 		end
+		local parts: { string } = {}
+		if done > 0 then
+			table.insert(parts, done .. " done")
+		end
+		if failed > 0 then
+			table.insert(parts, failed .. " failed")
+		end
+		local status = if #parts > 0 then table.concat(parts, " · ") else nil
 		table.insert(children, zone("zone-idle", "idle", "Idle", status, body))
 	end
 	if #children == 0 then
