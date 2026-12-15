@@ -353,8 +353,8 @@
 }
 
 /* Row parts. Names are cut with an ellipsis here rather than by Tern's `truncate`, which would give the cut text a
-   tooltip of its own under the hover card. */
-:is([data-role='agents.name'], [data-role='agents.detail']) {
+   tooltip of its own under the hover card. The root prefix outranks Tern's word wrap of a text node. */
+[data-role='agents.root'] :is([data-role='agents.name'], [data-role='agents.detail']) {
 	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
