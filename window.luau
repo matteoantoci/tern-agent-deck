@@ -155,6 +155,15 @@ tern.on("tab_created", function(_ev: TabEvent, cx: WindowCx)
 	end)
 end)
 
+-- omp still holds its session file open for about 0.5 s after its pane closes, and a scan then counts it as live.
+local EXIT_SETTLE_MS = 2000
+
+local function scanAfterExit()
+	tern.timer(EXIT_SETTLE_MS, function(_cx: WindowCx?)
+		sidebar.scanSessions(true)
+	end)
+end
+
 tern.on("agent_state", function(ev: AgentStateEvent, cx: WindowCx)
 	store.noteTurn(ev)
 	if ev.new == "working" or ev.new == "waiting_input" then
@@ -177,7 +186,7 @@ tern.on("agent_state", function(ev: AgentStateEvent, cx: WindowCx)
 		startTicking()
 	end
 	if ev.new == "exited" then
-		sidebar.scanSessions(true)
+		scanAfterExit()
 	elseif ev.old == nil then
 		-- A new agent: an omp reports its session file as it starts.
 		sidebar.readReported()
@@ -197,7 +206,11 @@ tern.on("agent_finished", function(ev: AgentFinishedEvent, cx: WindowCx)
 	-- last read found a running `task` call, and drops its rows once a read finds none.
 	startTicking()
 	sidebar.refresh(cx)
-	sidebar.scanSessions(true)
+	if ev.result == "exited" or ev.result == "closed" then
+		scanAfterExit()
+	else
+		sidebar.scanSessions(true)
+	end
 	if ev.result == "done" or ev.result == "failed" then
 		sidebar.notify(cx, ev.pane, ev.result)
 	end
@@ -274,7 +287,7 @@ tern.on("canvas_action", function(ev: CanvasAction, cx: WindowCx): boolean
 		store.setView(ev.value :: viewModel.View)
 		sidebar.refresh(cx)
 		if ev.value == "recent" then
-			sidebar.scanSessions(false)
+			sidebar.scanSessions(true)
 		end
 	else
 		return false
