@@ -1754,9 +1754,14 @@ local function recentProjects(sessions: { Session }, input: Input): { Node }
 	return out
 end
 
+local function dirKey(cwd: string?): string?
+	local dir = cwd and nonEmpty(cwd)
+	return dir and string.match(dir, "^(.-)/*$")
+end
+
 local function sameDir(a: string?, b: string?): boolean
-	local x, y = a and nonEmpty(a), b and nonEmpty(b)
-	return x ~= nil and y ~= nil and string.match(x, "^(.-)/*$") == string.match(y, "^(.-)/*$")
+	local x = dirKey(a)
+	return x ~= nil and x == dirKey(b)
 end
 
 -- The newest session in `cwd` whose title is `title` (both without omp's icon); nil when none is, or either is
@@ -1786,21 +1791,41 @@ local function closedSessions(sessions: { Session }, agents: { Agent }): { Sessi
 		end
 		return a.file > b.file
 	end)
-	local live: { [Session]: boolean } = {}
-	local function claim(agent: Agent, title: string?): boolean
-		for _, session in ordered do
-			if not live[session] and sameDir(session.cwd, agent.cwd) and plainTitle(session.title) == title then
-				live[session] = true
-				return true
-			end
+	local byDir: { [string]: { [string]: { Session } } } = {}
+	for _, session in ordered do
+		local dir = dirKey(session.cwd)
+		if dir then
+			local byTitle = byDir[dir] or {}
+			byDir[dir] = byTitle
+			local title = plainTitle(session.title) or ""
+			local bucket = byTitle[title] or {}
+			byTitle[title] = bucket
+			table.insert(bucket, session)
 		end
-		return false
+	end
+	local live: { [Session]: boolean } = {}
+	local claimed: { [{ Session }]: number } = {}
+	local function claim(byTitle: { [string]: { Session } }, title: string): boolean
+		local bucket = byTitle[title]
+		if not bucket then
+			return false
+		end
+		local next = (claimed[bucket] or 0) + 1
+		local session = bucket[next]
+		if not session then
+			return false
+		end
+		claimed[bucket] = next
+		live[session] = true
+		return true
 	end
 	for _, agent in startOrder(agents) do
-		if agent.state ~= "exited" then
+		local dir = dirKey(agent.cwd)
+		local byTitle = dir and byDir[dir]
+		if agent.state ~= "exited" and byTitle then
 			local title = plainTitle(agent.title)
-			if not (title and claim(agent, title)) then
-				claim(agent, nil)
+			if not (title and claim(byTitle, title)) then
+				claim(byTitle, "")
 			end
 		end
 	end

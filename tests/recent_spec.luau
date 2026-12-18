@@ -181,6 +181,24 @@ t.test("the session of a live agent, found by its working directory and title, d
 	t.eq(visible.zone(shown, "Today"), { DECK_LABEL, line("Plan", "1h", false), line("Live chat", "2h") })
 end)
 
+t.test("two live agents with one title hide the two newest sessions of that title, even with a trailing slash", function()
+	local shown = view({ agent({ pane = 1, cwd = DECK .. "/" }), agent({ pane = 2 }) }, {
+		session(1, ICON .. " Live chat", MIN),
+		session(2, ICON .. " Live chat", 2 * MIN),
+		session(3, ICON .. " Live chat", 2 * HOUR),
+		session(4, "Plan", HOUR, { cwd = DECK .. "/" }),
+	})
+	t.eq(visible.zone(shown, "Today"), { DECK_LABEL, line("Plan", "1h", false), line("Live chat", "2h") })
+end)
+
+t.test("a live agent whose title matches no session hides the newest untitled session of its folder", function()
+	local shown = view({ agent({ title = ICON .. " Renamed" }) }, {
+		session(1, nil, MIN),
+		session(2, ICON .. " Live chat", HOUR),
+	})
+	t.eq(visible.zone(shown, "Today"), { DECK_LABEL, line("Live chat", "1h") })
+end)
+
 t.test("a live agent whose session has no title yet hides the newest untitled session of its folder", function()
 	t.eq(visible.zone(view({ agent({ title = "omp" }) }, { session(1, nil, MIN), session(2, nil, HOUR) }), "Today"), {
 		":terminal 1 untitled",
