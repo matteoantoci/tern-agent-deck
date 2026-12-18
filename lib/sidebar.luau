@@ -67,6 +67,21 @@ local setFailed = false
 local segments: { viewModel.Segment } = {}
 local titles: { [number]: string } = {}
 local latest: viewModel.Input? = nil
+local refreshPending = false
+
+local function refreshSoon(_cx: WindowCx?)
+	if refreshPending then
+		return
+	end
+	refreshPending = true
+	tern.timer(0, function(later: WindowCx?)
+		refreshPending = false
+		if later then
+			sidebar.refresh(later)
+		end
+	end)
+end
+
 -- This tab's agent: its row shows selected, and "New tab here" opens in its folder. The focused pane when it runs
 -- an agent (kept in `store`, so that a plugin reload keeps it); else the fallbacks of `viewModel.thisTabAgent` in the
 -- tab in front. A click on the sidebar focuses the sidebar, which keeps the agent focused before it.
@@ -137,9 +152,7 @@ local function snapshot(cx: WindowCx): viewModel.Input
 		-- working agent's message still grows: it waits until it holds still (`lib/summaries.luau`).
 		local settled = block.state == "idle" or block.state == "waiting_input"
 		if (settled or block.state == "working") and tern.kv.get(HIDDEN_KEY) ~= true then
-			summaries.request(block.pane, message, settled, function(later: WindowCx)
-				sidebar.refresh(later)
-			end)
+			summaries.request(block.pane, message, settled, refreshSoon)
 		end
 		table.insert(agents, {
 			pane = block.pane,
@@ -179,9 +192,7 @@ local function snapshot(cx: WindowCx): viewModel.Input
 			end
 		end
 	end
-	sessionReader.watch(files, function(later: WindowCx)
-		sidebar.refresh(later)
-	end)
+	sessionReader.watch(files, refreshSoon)
 	return store.fill({
 		agents = agents,
 		now = now,
@@ -671,15 +682,9 @@ function sidebar.scanSessions(force: boolean)
 	if hidden() then
 		return
 	end
-	sessionReader.scan(home(), force, { exists = exists, repoOf = repos.of }, function(later: WindowCx)
-		sidebar.refresh(later)
-	end)
-	quotaReader.read(home(), function(later: WindowCx)
-		sidebar.refresh(later)
-	end)
-	costReader.readCredentials(home(), function(later: WindowCx)
-		sidebar.refresh(later)
-	end)
+	sessionReader.scan(home(), force, { exists = exists, repoOf = repos.of }, refreshSoon)
+	quotaReader.read(home(), refreshSoon)
+	costReader.readCredentials(home(), refreshSoon)
 	sidebar.readReported()
 end
 
@@ -689,9 +694,7 @@ function sidebar.readReported()
 	if hidden() then
 		return
 	end
-	sessionReader.readReported(function(later: WindowCx)
-		sidebar.refresh(later)
-	end)
+	sessionReader.readReported(refreshSoon)
 end
 
 --- Copies the ID or the path of the omp session in `file` (`act`, from a row's right-click menu) and says so in a
